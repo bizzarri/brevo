@@ -183,7 +183,7 @@ func (a *application) init() {
 	a.preview = a.control("BUTTON", "Preview email", wsTab, 0, previewID)
 	a.test = a.control("BUTTON", "Send test", wsTab, 0, testID)
 	a.dispatch = a.control("BUTTON", "Send to list", wsTab, 0, sendID)
-	a.back = a.control("BUTTON", "Edit", wsTab, 0, backID)
+	a.back = a.control("BUTTON", "Back to edit", wsTab, 0, backID)
 	a.view = a.control("BUTTON", "View HTML", wsTab, 0, viewID)
 	a.status = a.control("EDIT", "", wsTab|0x00200844, 0x200, 0)
 	a.initContacts()
@@ -423,9 +423,7 @@ func (a *application) showReview(result previewOutcome) {
 	caption(a.status, "From "+a.profile.Sender.Email+"   |   Reply to "+a.profile.ReplyTo+
 		"\r\nTest recipient: "+a.profile.TestEmail)
 	a.update()
-	if err := a.openPreview(); err != nil {
-		caption(a.status, err.Error())
-	}
+	user.NewProc("SetFocus").Call(a.back)
 }
 
 func (a *application) openPreview() error {
