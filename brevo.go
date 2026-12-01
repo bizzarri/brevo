@@ -297,7 +297,7 @@ func (c brevoClient) prepare(ctx context.Context, p profile, d draft) (string, e
 func browserPreview(subject, content, returnPath string) string {
 	return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="same-origin">
 <title>` + html.EscapeString(subject) + ` — Brevo Club Mail preview</title>
 <style>body{margin:0;display:flex;flex-direction:column;height:100vh;font:18px system-ui}
 header{padding:12px 20px;border-bottom:1px solid #ccc;overflow-wrap:anywhere}

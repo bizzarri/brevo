@@ -94,7 +94,7 @@ type previewOutcome struct {
 // Set at link time for the standalone list manager.
 var listManagerMode string
 
-const clubMailVersion = "0.6.2"
+const clubMailVersion = "0.6.3"
 
 var appTitle = "Brevo Club Mail v" + clubMailVersion
 

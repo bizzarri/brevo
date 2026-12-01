@@ -29,10 +29,13 @@ func servePreview(subject, content string, returnToApp func()) (string, func(), 
 			http.NotFound(w, r)
 			return
 		}
+		requestOrigin := r.Header.Get("Origin")
+		sameOrigin := requestOrigin == origin ||
+			((requestOrigin == "" || requestOrigin == "null") && r.Header.Get("Sec-Fetch-Site") == "same-origin")
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == path:
 			_, _ = io.WriteString(w, page)
-		case r.Method == http.MethodPost && r.URL.Path == path+"/return" && r.Header.Get("Origin") == origin:
+		case r.Method == http.MethodPost && r.URL.Path == path+"/return" && sameOrigin:
 			returnToApp()
 			_, _ = io.WriteString(w, `<!doctype html><html lang="en"><title>Club Mail</title><p>You can close this preview tab.</p></html>`)
 		default:

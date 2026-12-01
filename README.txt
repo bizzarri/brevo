@@ -1,4 +1,4 @@
-Brevo Club Mail 0.6.2 for Windows x64
+Brevo Club Mail 0.6.3 for Windows x64
 ===================================
 
 Extract the ZIP and double-click Brevo-Club-Mail.exe. Reuse your
