@@ -29,20 +29,21 @@ var (
 )
 
 const (
-	wmDestroy      = 2
-	wmSize         = 5
-	wmClose        = 16
-	wmCommand      = 0x111
-	wmResult       = 0x8001
-	wmPreview      = 0x8002
-	wmSetFont      = 0x30
-	cbAdd          = 0x143
-	cbGet          = 0x147
-	cbReset        = 0x14b
-	cbSet          = 0x14e
-	wsChildVisible = 0x50000000
-	wsTab          = 0x00010000
-	cwDefault      = 0x80000000
+	wmDestroy       = 2
+	wmSize          = 5
+	wmClose         = 16
+	wmCommand       = 0x111
+	wmResult        = 0x8001
+	wmPreview       = 0x8002
+	wmReturnPreview = 0x8004
+	wmSetFont       = 0x30
+	cbAdd           = 0x143
+	cbGet           = 0x147
+	cbReset         = 0x14b
+	cbSet           = 0x14e
+	wsChildVisible  = 0x50000000
+	wsTab           = 0x00010000
+	cwDefault       = 0x80000000
 
 	profilesID = 10
 	reloadID   = 11
@@ -92,14 +93,18 @@ type previewOutcome struct {
 
 // Set at link time for the standalone list manager.
 var listManagerMode string
-var appTitle = "Brevo Club Mail"
+
+const clubMailVersion = "0.6.2"
+
+var appTitle = "Brevo Club Mail v" + clubMailVersion
 
 type application struct {
 	attachmentLabel, attachmentURL, attachFiles, clearFiles uintptr
 	packetFiles                                             []packetFile
 	packetDigest                                            [32]byte
 	contactsUI
-	previewDir, previewHTML, previewFile                                                   string
+	previewHTML, previewURL                                                                string
+	closePreview                                                                           func()
 	previewDone                                                                            chan previewOutcome
 	window, font                                                                           uintptr
 	profileLabel, profiles, reload, audienceLabel, lists, subjectLabel, subject            uintptr
@@ -411,7 +416,6 @@ func (a *application) showReview(result previewOutcome) {
 	d := result.draft
 	a.review = &d
 	a.previewHTML = result.content
-	a.previewFile = ""
 	caption(a.bodyLabel, "Email preview")
 	body := d.Body
 	if d.Template == "" {
@@ -423,35 +427,27 @@ func (a *application) showReview(result previewOutcome) {
 	caption(a.status, "From "+a.profile.Sender.Email+"   |   Reply to "+a.profile.ReplyTo+
 		"\r\nTest recipient: "+a.profile.TestEmail)
 	a.update()
-	user.NewProc("SetFocus").Call(a.back)
+	if err := a.openPreview(); err != nil {
+		caption(a.status, err.Error())
+	}
 }
 
 func (a *application) openPreview() error {
 	if a.review == nil {
 		return nil
 	}
-	if a.previewDir == "" {
-		dir, err := os.MkdirTemp("", "Brevo-Club-Mail-preview-")
+	if a.previewURL == "" {
+		window := a.window
+		link, closePreview, err := servePreview(a.review.Subject, a.previewHTML, func() {
+			post.Call(window, wmReturnPreview, 0, 0)
+		})
 		if err != nil {
-			return fmt.Errorf("Could not create a temporary preview folder.")
+			return fmt.Errorf("Could not start the local HTML preview: %w", err)
 		}
-		a.previewDir = dir
-	}
-	if a.previewFile == "" {
-		file, err := os.CreateTemp(a.previewDir, "email-*.html")
-		if err != nil {
-			return fmt.Errorf("Could not create the HTML preview file.")
-		}
-		_, writeErr := file.WriteString(browserPreview(a.review.Subject, a.previewHTML))
-		closeErr := file.Close()
-		if writeErr != nil || closeErr != nil {
-			_ = os.Remove(file.Name())
-			return fmt.Errorf("Could not save the HTML preview file.")
-		}
-		a.previewFile = file.Name()
+		a.previewURL, a.closePreview = link, closePreview
 	}
 
-	verb, path := wide("open"), wide(a.previewFile)
+	verb, path := wide("open"), wide(a.previewURL)
 	result, _, _ := syscall.NewLazyDLL("shell32.dll").NewProc("ShellExecuteW").Call(
 		a.window, ptr(verb), ptr(path), 0, 0, 1)
 	runtime.KeepAlive(verb)
@@ -465,7 +461,11 @@ func (a *application) openPreview() error {
 func (a *application) edit() {
 	d := *a.review
 	a.review = nil
-	a.previewHTML, a.previewFile = "", ""
+	a.previewHTML, a.previewURL = "", ""
+	if a.closePreview != nil {
+		a.closePreview()
+		a.closePreview = nil
+	}
 	caption(a.bodyLabel, "Message")
 	a.update()
 	previous, ok := a.attempted[attempt{a.path, d, false}]
@@ -586,6 +586,17 @@ func windowProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 	case wmContactResult:
 		app.finishContact(<-app.contactDone)
+	case wmReturnPreview:
+		if app.review != nil {
+			if minimized, _, _ := user.NewProc("IsIconic").Call(hwnd); minimized != 0 {
+				show.Call(hwnd, 9) // SW_RESTORE
+			}
+			setWindowPos := user.NewProc("SetWindowPos")
+			const keepGeometry = 0x0003                                    // SWP_NOSIZE | SWP_NOMOVE
+			setWindowPos.Call(hwnd, ^uintptr(0), 0, 0, 0, 0, keepGeometry) // HWND_TOPMOST
+			setWindowPos.Call(hwnd, ^uintptr(1), 0, 0, 0, 0, keepGeometry) // HWND_NOTOPMOST
+			user.NewProc("SetForegroundWindow").Call(hwnd)
+		}
 	case wmPreview:
 		app.showReview(<-app.previewDone)
 	case wmResult:
@@ -647,8 +658,8 @@ func main() {
 	app.done = make(chan outcome, 1)
 	app.previewDone = make(chan previewOutcome, 1)
 	defer func() {
-		if app.previewDir != "" {
-			_ = os.RemoveAll(app.previewDir)
+		if app.closePreview != nil {
+			app.closePreview()
 		}
 	}()
 	app.attempted = make(map[attempt]outcome)

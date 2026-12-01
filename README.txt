@@ -1,4 +1,4 @@
-Brevo Club Mail 0.6.1 for Windows x64
+Brevo Club Mail 0.6.2 for Windows x64
 ===================================
 
 Extract the ZIP and double-click Brevo-Club-Mail.exe. Reuse your
@@ -33,13 +33,11 @@ newsletter.html next to your profile and use the filename as the key:
 
     "templates": {"newsletter.html": "Amador newsletter"}
 
-Select your template and list, then click Preview email to review the
-message in Club Mail. Click Back to edit to return to your draft.
-For the full design and footer, click View HTML to open the assembled
-email in your default browser. Club Mail uses that same HTML for
-tests and sends until you go back and preview again. The app removes
-temporary HTML files when it closes normally. For the recipient view
-with Brevo-processed fields and links, open a delivered test email.
+Click Preview email to open the full design in your default browser.
+Click Return to Club Mail in the preview to bring the review window
+forward. Click Back to edit in Club Mail to change your draft.
+For the recipient view with Brevo-processed fields and links, open
+a delivered test email.
 
 The app uses the profile sender and your typed subject. The template
 supplies the address and unsubscribe link, so its profile does not
